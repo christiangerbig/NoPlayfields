@@ -974,7 +974,7 @@ vert_colorscroll3111
 		add.b (vm_audio_channel1_info+aci_speed+1,pc,d1.w*2),d0 ; increase start value
 	ELSE
 		add.w	(vm_audio_channel1_info+aci_speed,pc,d1.w*2),d0 ; increase start value
-		MOVEF.W vcs3111_bplam_table_size-1,d3 ; overlow number of entries
+		MOVEF.W vcs3111_bplam_table_size-1,d3 ; overflow
 		and.w	d3,d0		; remove overflow
 	ENDC
 	move.w	d0,vcs3111_bplam_table_start(a3) 
@@ -999,7 +999,7 @@ vert_colorscroll3111
 	swap	d7			; high word: angle step
 	move.w	#(cl2_display_width/2)-1,d7 ; low word: loop counter
 vert_colorscroll3111_loop1
-	swap	d7			; low word: angle step
+	swap	d7			; angle step
 	move.w	d2,d1			; start value
 	MOVEF.W (cl2_display_y_size/2)-1,d6
 vert_colorscroll3111_loop2
@@ -1020,9 +1020,9 @@ vert_colorscroll3111_loop2
 	add.l	a6,a5			; 4th qudarant next line
 	dbf	d6,vert_colorscroll3111_loop2
 	move.l	(a3,d4.w*4),d0		; sin(w)
-	MULUF.L vcs3111_step2_radius*2,d0 ; y' = (yr*sin(w))/2^15
+	MULUF.L vcs3111_step2_radius*2,d0 ; y' = yr*sin(w)
 	add.b	d7,d4			; next y angle
-	swap	d0
+	swap	d0			; /2^16
 	add.w	#vcs3111_step2_center,d0
 	IFEQ vcs3111_bplam_table_length_256
 		sub.b	d0,d2		; decrement start value
@@ -1030,7 +1030,7 @@ vert_colorscroll3111_loop2
 		sub.w	d0,d2		; decrement start value
 		and.w	d3,d2		; remove overflow
 	ENDC
-	swap	d7			; low word: loop counter
+	swap	d7			; loop counter
 	add.l	a7,a1			; 2nd quadrant penultimate column
 	add.l	d5,a2			; 1st quadrant next column
 	sub.l	d5,a4			; 3rd quadrant penultimate column
