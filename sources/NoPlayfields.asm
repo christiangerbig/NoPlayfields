@@ -679,7 +679,7 @@ init_main
 	bsr.s	pt_InitRegisters
 	bsr	pt_InitAudTempStrucs
 	bsr	pt_ExamineSongStruc
-	bsr	pt_InitFtuPeriodTableStarts
+	bsr	pt_InitFtuPeriodTablePointers
 	bsr	init_CIA_timers
 	bsr	vm_init_audio_channels_info
 	bsr	vcs3111_init_bplam_table
@@ -1332,9 +1332,9 @@ sine_table
 
 	INCLUDE "music-tracker/pt-temp-channel-data-tables.i"
 
-	INCLUDE "music-tracker/pt-sample-index-table.i"
+	INCLUDE "music-tracker/pt-samples-pointer-table.i"
 
-	INCLUDE "music-tracker/pt-finetune-index-table.i"
+	INCLUDE "music-tracker/pt-finetune-pointer-table.i"
 
 
 ; Volume-Meter
