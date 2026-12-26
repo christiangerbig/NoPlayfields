@@ -101,6 +101,7 @@ workbench_start_enabled		EQU TRUE
 screen_fader_enabled		EQU TRUE
 text_output_enabled		EQU FALSE
 
+; PT-Replay
 pt_ciatiming_enabled		EQU TRUE
 pt_usedfx			EQU %1111110101011110
 pt_usedefx			EQU %0000000001000000
@@ -237,7 +238,7 @@ fmode_bits			EQU FMODEF_SPR32
 color00_bits			EQU $001122
 
 cl2_display_x_size		EQU 352
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number
 cl2_hstart1			EQU display_window_hstart-(1*CMOVE_SLOT_PERIOD)-4
 cl2_vstart1			EQU MINROW
@@ -295,7 +296,7 @@ vst_vert_scroll_window_y_size	EQU visible_lines_number+vst_text_char_y_size
 vst_vert_scroll_window_depth	EQU vst_image_depth
 vst_vert_scroll_speed		EQU 1
 
-vst_text_char_y_shift_max	EQU vst_text_char_y_size
+vst_text_softscroll_max	EQU vst_text_char_y_size
 vst_text_char_y_restart		EQU vst_vert_scroll_window_y_size
 vst_text_chars_number		EQU vst_vert_scroll_window_y_size/vst_text_char_y_size
 
@@ -445,7 +446,7 @@ cl2_size3			EQU cl2_copperlist_size
 ; Sprite0 additional structure
 	RSRESET
 
-spr0_extension1	RS.B 0
+spr0_extension1			RS.B 0
 
 spr0_ext1_header		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 spr0_ext1_planedata		RS.L lg_image_y_size*(spr_pixel_per_datafetch/WORD_BITS)
@@ -488,7 +489,7 @@ sprite1_size			RS.B 0
 ; Sprite2 additional structure
 	RSRESET
 
-spr2_extension1	RS.B 0
+spr2_extension1			RS.B 0
 
 spr2_ext1_header		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 spr2_ext1_planedata		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)*vst_object_y_size
@@ -522,7 +523,7 @@ spr4_begin			RS.B 0
 
 spr4_end			RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 
-sprite4_size	RS.B 0
+sprite4_size			RS.B 0
 
 ; Sprite5 main structure
 	RSRESET
@@ -604,14 +605,14 @@ save_a7				RS.L 1
 pt_effects_handler_active	RS.W 1
 
 ; Vert-Colorscroll 3.1.1.1
-vcs3111_bplam_table_start	RS.W 1
+vcs3111_table_start		RS.W 1
 vcs3111_step2_angle		RS.W 1
 
 ; Vert-Scrolltext
 vst_active			RS.W 1
 	RS_ALIGN_LONGWORD
 vst_image			RS.L 1
-vst_text_table_start		RS.W 1
+vst_table_start			RS.W 1
 
 ; Blind-Fader
 bf_registers_table_start	RS.W 1
@@ -649,15 +650,15 @@ init_main_variables
 	move.w	d0,pt_effects_handler_active(a3)
 
 ; Vert-Colorscroll 3.1.1.1
-	move.w	d0,vcs3111_bplam_table_start(a3)
-	move.w	#sine_table_length/4,vcs3111_step2_angle(a3)
+	move.w	d0,vcs3111_table_start(a3)
+	move.w	#sine_table_length/4,vcs3111_step2_angle(a3) ; 90°
 
 ; Vert-Scrolltext
 	moveq	#FALSE,d1
 	move.w	d1,vst_active(a3)
 	lea	vst_image_data,a0
 	move.l	a0,vst_image(a3)
-	move.w	d0,vst_text_table_start(a3)
+	move.w	d0,vst_table_start(a3)
 
 ; Blind-Fader
 	move.w	d0,bf_registers_table_start(a3)
@@ -751,7 +752,7 @@ vm_init_audio_channels_info
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_HIGH_BANK 1
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 	CPU_SELECT_COLOR_HIGH_BANK 2
@@ -768,7 +769,7 @@ init_colors
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_LOW_BANK 1
 	CPU_LOAD_COLORMAP_LOW COLOR00,32
 	CPU_SELECT_COLOR_LOW_BANK 2
@@ -801,7 +802,7 @@ init_sprites
 	CNOP 0,4
 lg_init_sprites
 	move.w	#lg_image_x_position*SHIRES_PIXEL_FACTOR,d0 ; HSTART
-	moveq	#lg_image_y_position,d1	; VSTART
+	MOVEF.W	lg_image_y_position,d1	; VSTART
 	move.w	#lg_image_y_size,d2
 	add.w	d1,d2			; VSTOP
 	lea	spr_pointers_construction(pc),a2
@@ -830,7 +831,7 @@ lg_init_sprites_loop
 	CNOP 0,4
 vst_init_xy_coordinates
 	move.w	#(display_window_hstop-vst_text_char_x_size)*SHIRES_PIXEL_FACTOR,d0 ; HSTART
-	moveq	#display_window_vstart-vst_text_char_y_size,d1 ; VSTART
+	MOVEF.W	display_window_vstart-vst_text_char_y_size,d1 ; VSTART
 	move.w	#vst_object_y_size,d2
 	add.w	d1,d2			; VSTOP
 	move.l	spr_pointers_construction+(2*LONGWORD_SIZE)(pc),a0 ; sprite2 structure
@@ -916,10 +917,11 @@ beam_routines
 	SET_SPRITES cl1,spr_swap_number,2 ; index 2
 
 
+; Get-Channel-Amplitudes
 	CNOP 0,4
 get_channels_amplitudes
-	moveq	#vm_period_div,d2
-	moveq	#vm_volume_div,d3
+	MOVEF.W	vm_period_div,d2
+	MOVEF.W	vm_volume_div,d3
 	lea	pt_audchan1temp(pc),a0
 	lea	vm_audio_channel1_info(pc),a1
 	bsr.s	get_channel_amplitude
@@ -934,7 +936,6 @@ get_channels_amplitudes
 	bsr.s	get_channel_amplitude
 	rts
 
-
 ; Input
 ; d2.w	Scaling
 ; a0.l	Pointer structure temporary audio channel
@@ -943,12 +944,12 @@ get_channels_amplitudes
 ; no return value
 	CNOP 0,4
 get_channel_amplitude
-	tst.b	n_notetrigger(a0)	; new note played ?
+	tst.b	n_notetrigger(a0)	; new note ?
 	bne.s	get_channel_amplitude_quit
 	move.b	#FALSE,n_notetrigger(a0)
 	move.w	n_currentperiod(a0),d0
 	DIVUF.W d2,d0,d1
-	moveq	#vm_max_period_step,d0
+	MOVEF.W	vm_max_period_step,d0
 	sub.w	d1,d0			; maxperstep - perstep
 	lsr.w	#1,d0
 	move.w	d0,(a1)+		; speed
@@ -961,13 +962,14 @@ get_channel_amplitude_quit
 	rts
 
 
+; Vert-Colorscroll
 	CNOP 0,4
 vert_colorscroll3111
 	movem.l a3-a6,-(a7)
 	move.l	a7,save_a7(a3)	
-	moveq	#vm_source_chan1,d1
+	MOVEF.W	vm_source_chan1,d1
 	MULUF.W audio_channel_info_size/WORD_SIZE,d1,d0
-	move.w	vcs3111_bplam_table_start(a3),d2
+	move.w	vcs3111_table_start(a3),d2
 	move.w	d2,d0		
 	move.w	vcs3111_step2_angle(a3),d4
 	IFEQ vcs3111_bplam_table_length_256
@@ -977,27 +979,27 @@ vert_colorscroll3111
 		MOVEF.W vcs3111_bplam_table_size-1,d3 ; overflow
 		and.w	d3,d0		; remove overflow
 	ENDC
-	move.w	d0,vcs3111_bplam_table_start(a3) 
+	move.w	d0,vcs3111_table_start(a3) 
 	move.w	d4,d0		
-	moveq	#vm_source_chan2,d1
+	MOVEF.W	vm_source_chan2,d1
 	MULUF.W audio_channel_info_size/WORD_SIZE,d1,d6
 	add.b	(vm_audio_channel1_info+aci_step2_anglespeed+1,pc,d1.w*2),d0 ; next y angle
 	move.w	d0,vcs3111_step2_angle(a3) 
 	MOVEF.L (cl2_extension1_size*(cl2_display_y_size/2))+4,d5
-	move.l	extra_memory(a3),a0	; bplam table
+	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a1 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_display_width/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_chunky_columns_number/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
 	lea	LONGWORD_SIZE(a1),a2	; 1st quadrant
 	lea	sine_table(pc),a3	
 	lea	cl2_extension1_size(a1),a4 ; 3rd quadrant
 	lea	cl2_extension1_size(a2),a5 ; 4th quadrant
 	move.w	#cl2_extension1_size,a6
 	move.w	#(cl2_extension1_size*(cl2_display_y_size/2))-4,a7
-	moveq	#vm_source_chan3,d1
+	MOVEF.W	vm_source_chan3,d1
 	MULUF.W audio_channel_info_size/WORD_SIZE,d1,d6
 	move.w	(vm_audio_channel1_info+aci_step2_anglestep,pc,d1.w*2),d7
 	swap	d7			; high word: angle step
-	move.w	#(cl2_display_width/2)-1,d7 ; low word: loop counter
+	move.w	#(cl2_chunky_columns_number/2)-1,d7 ; low word: loop counter
 vert_colorscroll3111_loop1
 	swap	d7			; angle step
 	move.w	d2,d1			; start value
@@ -1012,9 +1014,9 @@ vert_colorscroll3111_loop2
 	add.l	a6,a4			; 3rd qudarant next line
 	move.b	d0,(a5)			; BPLCON4 high
 	IFEQ vcs3111_bplam_table_length_256
-		subq.b	#vcs3111_step1,d1 ; next BPLAM
+		subq.b	#vcs3111_step1,d1 ; next entry
 	ELSE
-		subq.w	#vcs3111_step1,d1 ; next BPLAM
+		subq.w	#vcs3111_step1,d1 ; next entry
 		and.w	d3,d1		; remove overflow
 	ENDC
 	add.l	a6,a5			; 4th qudarant next line
@@ -1025,9 +1027,9 @@ vert_colorscroll3111_loop2
 	swap	d0			; /2^16
 	add.w	#vcs3111_step2_center,d0
 	IFEQ vcs3111_bplam_table_length_256
-		sub.b	d0,d2		; decrement start value
+		sub.b	d0,d2		; decrease table start
 	ELSE
-		sub.w	d0,d2		; decrement start value
+		sub.w	d0,d2		; decrease table start
 		and.w	d3,d2		; remove overflow
 	ENDC
 	swap	d7			; loop counter
@@ -1041,6 +1043,7 @@ vert_colorscroll3111_loop2
 	rts
 
 
+; Vert-Scrolltext
 	CNOP 0,4
 vert_scrolltext
 	movem.l a4-a5,-(a7)
@@ -1056,26 +1059,26 @@ vert_scrolltext
 	lea	BLTDPT-DMACONR(a6),a4
 	lea	BLTSIZE-DMACONR(a6),a5
 	bsr.s	vert_scrolltext_init
-	moveq	#vst_text_chars_number-1,d7
+	MOVEF.W	vst_text_chars_number-1,d7
 vert_scrolltext_loop
 	moveq	#0,d0
 	move.w	(a0),d0			; y
 	move.w	d0,d2
-	MULUF.L vst_object_width*vst_object_depth,d0 ; y offset
-	add.l	d3,d0			; add sprite2 structure
+	MULUF.L vst_object_width*vst_object_depth,d0 ; y offset in sprite structure
+	add.l	d3,d0			; add sprite structure address
 	WAITBLIT
 	move.l	(a1)+,(a2)		; character image
-	move.l	d0,(a4)			; sprite0 structure
+	move.l	d0,(a4)			; sprite structure
 	move.w	d4,(a5)			; start blit operation
 	subq.w	#vst_vert_scroll_speed,d2
 	bpl.s	vert_scrolltext_skip
 	move.l	a0,-(a7)
 	bsr.s	vst_get_new_char_image
 	move.l	(a7)+,a0
-	move.l	d0,-LONGWORD_SIZE(a1)	; character image
-	add.w	d5,d2			; restart y position
+	move.l	d0,-LONGWORD_SIZE(a1)	; new character image
+	add.w	d5,d2			; reset y
 vert_scrolltext_skip
-	move.w	d2,(a0)+		; y position
+	move.w	d2,(a0)+		; new y
 	dbf	d7,vert_scrolltext_loop
 	move.w	#DMAF_BLITHOG,DMACON-DMACONR(a6)
 vert_scrolltext_quit
@@ -1091,10 +1094,10 @@ vert_scrolltext_init
 	move.l	#((vst_image_plane_width-vst_text_char_width)<<16)|((vst_object_width-vst_text_char_width)+(spr_x_size2/8)),BLTAMOD-DMACONR(a6) ; A&D moduli
 	rts
 
-
 	GET_NEW_CHAR_IMAGE.W vst
 
 
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -1103,7 +1106,7 @@ blind_fader_in
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
 	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/2,d0 ; end of table ?
+	cmp.w	#bf_registers_table_length/2,d0 ; overflow ?
 	ble.s	blind_fader_in_skip
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip
@@ -1121,24 +1124,24 @@ blind_fader_in_skip
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register offset
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	addq.w	#bf_step1,d1		; next entry
 	IFNE cl2_size1
-		move.w	d0,(a1)		; CMOVE 0,offset
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
-		add.l	d4,a2
+		move.w	d0,(a2)		; register address
+		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	and.w	d3,d1			; remove overflow
-	add.l	d4,a4
+	add.l	d4,a4			; next line
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
 	and.w	d3,d2			; remove overflow
@@ -1146,7 +1149,6 @@ blind_fader_in_loop2
 blind_fader_in_quit
 	move.l	(a7)+,a4
 	rts
-
 
 	CNOP 0,4
 blind_fader_out
@@ -1176,24 +1178,24 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register offset
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	addq.w	#bf_step1,d1		; next entry
 	IFNE cl2_size1
-		move.w	d0,(a1)		; CMOVE 0,offset
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
-		add.l	d4,a2
+		move.w	d0,(a2)		; register address
+		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	and.w	d3,d1			; remove overflow
-	add.l	d4,a4
+	add.l	d4,a4			; next line
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
 	and.w	d3,d2			; remove overflow
@@ -1203,6 +1205,7 @@ blind_fader_out_quit
 	rts
 
 
+; Mouse-Handler
 	CNOP 0,4
 mouse_handler
 	btst	#CIAB_GAMEPORT0,CIAPRA(a4) ; LMB pressed ?
@@ -1217,11 +1220,11 @@ mouse_handler_skip1
 	moveq	#TRUE,d0
 	move.w	d0,pt_music_fader_active(a3)
 ; Blind-Fader
-	tst.w	bfi_active(a3)		; fader still running ?
-	bne.s	mouse_handler_skip2	; force fader stop
-	move.w	d1,bfi_active(a3)
+	tst.w	bfi_active(a3)
+	bne.s	mouse_handler_skip2
+	move.w	d1,bfi_active(a3)	; stop fader in
 mouse_handler_skip2
-	move.w	d0,bfo_active(a3)
+	move.w	d0,bfo_active(a3)	; start fader out
 	bra.s	mouse_handler_quit
 
 
@@ -1234,7 +1237,6 @@ ciab_ta_interrupt_server
 		CNOP 0,4
 vertb_interrupt_server
 	ENDC
-
 
 ; PT-Replay
 	IFEQ pt_music_fader_enabled
@@ -1276,16 +1278,13 @@ pt_start_scrolltext
 	clr.w	vst_active(a3)
 	bra.s	pt_effects_handler_quit
 
-
 	CNOP 0,4
 ciab_tb_interrupt_server
 	PT_TIMER_INTERRUPT_SERVER
 
-
 	CNOP 0,4
 exter_interrupt_server
 	rts
-
 
 	CNOP 0,4
 nmi_interrupt_server
@@ -1299,7 +1298,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	INCLUDE "NoPlayfields:colorpalettes/color-gradient.ct"
 
 
